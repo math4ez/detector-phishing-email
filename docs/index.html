@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Detector de Phishing — Demonstração ao vivo | Matheus Brasil</title>
+<meta name="description" content="Demonstração do Detector de phishing em e-mails com IA: cole um e-mail e veja se é phishing ou legítimo, com os sinais de alerta encontrados.">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111111; color: #e5e5e5; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
+  a { color: #00ff9d; }
+  h1 { font-size: 28px; margin: 0 0 8px; color: #fff; }
+  h1 span { color: #00ff9d; }
+  .sub { color: #9ca3af; margin: 0 0 24px; line-height: 1.5; }
+  .card { background: #161616; border: 1px solid #2a2a2a; border-radius: 14px; padding: 20px; }
+  label { display: block; font-weight: 600; margin-bottom: 8px; color: #fff; }
+  textarea { width: 100%; min-height: 130px; background: #1f1f1f; color: #e5e5e5; border: 1px solid #333; border-radius: 10px; padding: 12px; font-size: 15px; font-family: inherit; resize: vertical; }
+  textarea:focus { outline: 2px solid #00ff9d; border-color: #00ff9d; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .examples button { background: #222; color: #e5e5e5; border: 1px solid #333; border-radius: 999px; padding: 8px 14px; cursor: pointer; font-size: 13px; }
+  .examples button:hover { border-color: #00ff9d; color: #00ff9d; }
+  .analyze { width: 100%; background: #00ff9d; color: #000; border: none; border-radius: 10px; padding: 13px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 4px; }
+  .analyze:hover { opacity: .9; }
+  #result { display: none; margin-top: 20px; }
+  .badge { font-size: 22px; font-weight: 800; }
+  .badge.phish { color: #ff5f57; }
+  .badge.legit { color: #00ff9d; }
+  .bar-wrap { height: 12px; background: #2a2a2a; border-radius: 999px; overflow: hidden; margin: 12px 0 6px; }
+  .bar { height: 100%; border-radius: 999px; }
+  .prob { font-size: 14px; color: #9ca3af; }
+  .signals { margin-top: 14px; line-height: 1.7; }
+  .signals li { margin-bottom: 4px; }
+  .tip { margin-top: 14px; background: #1f1f1f; border-left: 3px solid #00ff9d; padding: 12px; border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.5; }
+  .note { margin-top: 24px; font-size: 13px; color: #9ca3af; line-height: 1.6; }
+  footer { margin-top: 32px; font-size: 13px; color: #9ca3af; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Detector de phishing <span>em e-mails</span></h1>
+  <p class="sub">Cole o texto de um e-mail suspeito e a demonstração classifica como phishing ou legítimo — e mostra os sinais de alerta encontrados, para você conferir. Versão estática (HTML + JS) do projeto em Python com TF-IDF + Regressão Logística.</p>
+
+  <div class="card">
+    <label for="emailText">Texto do e-mail</label>
+    <textarea id="emailText" placeholder="Ex.: Parabéns! Você ganhou R$ 5.000 no nosso sorteio. Clique no link para resgatar..."></textarea>
+    <div class="examples">
+      <button type="button" data-ex="phishing">Exemplo: conta bloqueada</button>
+      <button type="button" data-ex="legitimo">Exemplo: ata de reunião</button>
+      <button type="button" data-ex="duvidoso">Exemplo: fatura vencida</button>
+    </div>
+    <button class="analyze" type="button" id="analyzeBtn">Analisar e-mail</button>
+
+    <div id="result">
+      <div class="badge" id="badge"></div>
+      <div class="bar-wrap"><div class="bar" id="bar"></div></div>
+      <div class="prob" id="prob"></div>
+      <div class="signals" id="signals"></div>
+      <div class="tip" id="tip"></div>
+    </div>
+  </div>
+
+  <p class="note">Como funciona: a versão em Python treina um classificador TF-IDF + Regressão Logística sobre 110 e-mails de exemplo em português (55 phishing / 55 legítimos). Esta página replica a camada de sinais de alerta do projeto — urgência, link suspeito, pedido de dados, prêmio, cobrança com ameaça e saudação genérica — e estima a probabilidade a partir desses sinais. É uma demonstração: na dúvida, não clique e confirme pelo canal oficial.</p>
+  <footer>Projeto de <a href="https://math4ez.github.io/Portfolio-PRINCIPAL/">Matheus Brasil</a> · Código-fonte no <a href="https://github.com/math4ez/detector-phishing-email">GitHub</a></footer>
+</div>
+
+<script>
+const EXEMPLOS = {
+  phishing: "Prezado cliente, detectamos uma atividade incomum na sua conta e precisamos que você valide seus dados agora mesmo clicando neste link encurtado bit.ly/validar-agora, senão o acesso será cancelado hoje.",
+  legitimo: "Bom dia, segue em anexo a ata da reunião de ontem e a planilha com os prazos combinados. Qualquer dúvida me chama no Teams. Abraço, Carlos.",
+  duvidoso: "Olá, sua fatura de R$ 349,90 está vencida. Para evitar juros, clique aqui para pagar agora: http://bit.ly/pagar-fatura. O pagamento deve ser feito ainda hoje, caso contrário seu nome será incluído nos órgãos de proteção ao crédito."
+};
+
+const SINAIS = [
+  { nome: "Urgência / pressão", desc: "Pressiona para agir rápido, com prazo curto ou ameaça de bloqueio.", padroes: ["urgente", "urgência", "imediatamente", "agora mesmo", "24 horas", "12 horas", "ainda hoje", "será bloqueada", "será suspensa", "será cancelad", "perderá o acesso", "não perca", "última chance"] },
+  { nome: "Link suspeito ou encurtado", desc: "Link encurtado (bit.ly e similares) ou um \u2018clique aqui\u2019 levando para fora.", padroes: ["bit.ly", "tinyurl", "goo.gl", "t.co/", "is.gd", "cutt.ly", "http://", "clique aqui", "clique no link", "acesse o link"] },
+  { nome: "Pedido de senha ou dados sensíveis", desc: "Pede senha, CPF, dados bancários ou código de segurança.", padroes: ["senha", "cpf", "dados bancários", "número do cartão", "código de segurança", "confirme seus dados", "informe seus dados", "atualize seu cadastro", "informe sua senha", "dados do cartão", "valide seus dados", "confirmar sua identidade"] },
+  { nome: "Prêmio ou oferta boa demais", desc: "Promessa de prêmio, sorteio ou dinheiro fácil — isca clássica de golpe.", padroes: ["você ganhou", "ganhou", "prêmio", "sorteio", "resgatar seu prêmio", "sortudo", "selecionado", "vale-compras", "viagem com tudo pago"] },
+  { nome: "Cobrança com ameaça", desc: "Ameaça de protesto, negativação ou juros para forçar o pagamento.", padroes: ["protesto", "negativação", "nome será incluído", "órgãos de proteção ao crédito", "evite juros", "evitar juros", "será enviado para protesto"] },
+  { nome: "Saudação genérica", desc: "Não chama você pelo nome — \u2018Prezado cliente\u2019 é típico de disparo em massa.", padroes: ["prezado cliente", "prezado(a) cliente", "caro cliente", "prezado usuário"] }
+];
+const PESOS = [22, 22, 20, 14, 10, 8];
+
+function analisar() {
+  const texto = document.getElementById("emailText").value.trim();
+  if (!texto) { alert("Cole o texto de um e-mail ou escolha um exemplo primeiro."); return; }
+  const t = texto.toLowerCase();
+  let score = 8;
+  const encontrados = [];
+  SINAIS.forEach((s, i) => {
+    if (s.padroes.some(p => t.includes(p))) { score += PESOS[i]; encontrados.push(s); }
+  });
+  score = Math.min(92, Math.max(8, score));
+  const isPhish = score >= 50;
+  const r = document.getElementById("result");
+  r.style.display = "block";
+  const badge = document.getElementById("badge");
+  badge.textContent = isPhish ? "PHISHING — e-mail suspeito" : "LEGÍTIMO — sem indício de golpe";
+  badge.className = "badge " + (isPhish ? "phish" : "legit");
+  const bar = document.getElementById("bar");
+  bar.style.width = score + "%";
+  bar.style.background = isPhish ? "#ff5f57" : "#00ff9d";
+  document.getElementById("prob").textContent = "Probabilidade de phishing: " + score + "%  ·  Probabilidade de legítimo: " + (100 - score) + "%";
+  document.getElementById("signals").innerHTML = encontrados.length
+    ? "<strong>Sinais de alerta encontrados:</strong><ul>" + encontrados.map(s => "<li><strong>" + s.nome + "</strong> — " + s.desc + "</li>").join("") + "</ul>"
+    : "<strong>Sinais de alerta encontrados:</strong> nenhum sinal de alerta.";
+  document.getElementById("tip").textContent = isPhish
+    ? "O que fazer: não clique em links nem informe dados. Confira o remetente e, na dúvida, acesse o site oficial digitando o endereço no navegador."
+    : "O que fazer: nenhum sinal de golpe detectado neste texto. Mesmo assim, confira o remetente antes de clicar em links.";
+}
+
+document.getElementById("analyzeBtn").addEventListener("click", analisar);
+document.querySelectorAll(".examples button").forEach(b => {
+  b.addEventListener("click", () => {
+    document.getElementById("emailText").value = EXEMPLOS[b.dataset.ex];
+    analisar();
+  });
+});
+// Permite abrir a demo já com um exemplo analisado: ?exemplo=phishing|legitimo|duvidoso
+const params = new URLSearchParams(location.search);
+const ex = params.get("exemplo");
+if (ex && EXEMPLOS[ex]) { document.getElementById("emailText").value = EXEMPLOS[ex]; analisar(); }
+</script>
+</body>
+</html>
