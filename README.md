@@ -151,6 +151,66 @@ prontos: um phishing, um legítimo e um duvidoso (fatura com link para pagar).
 └── README.md
 ```
 
+## Decisões de arquitetura
+
+### 1. Como foi moldado o banco de dados?
+
+Não há banco de dados relacional. A base de treino é o arquivo
+`dados/emails_exemplo.csv`, com as colunas `texto`, `rotulo` e `categoria`.
+São 110 e-mails sintéticos em português, divididos igualmente entre
+`phishing` e `legitimo`, com categorias como conta bloqueada, boleto falso,
+prêmio/sorteio, comunicado de trabalho e reunião. O modelo é treinado em
+memória a partir desse CSV; análises, usuários e resultados não são
+persistidos. Essa escolha mantém o projeto simples e reproduzível, mas uma
+versão operacional precisaria de uma base versionada e de registros auditáveis
+das decisões.
+
+### 2. Como foi resolvida a parte de autenticação?
+
+Não há autenticação, porque a CLI, a interface Streamlit e a demo estática
+foram feitas para execução local ou demonstração pública, sem contas e sem
+armazenamento dos e-mails analisados. Isso não é suficiente para uso
+corporativo: se o detector fosse exposto como serviço, seriam necessários
+SSO/OAuth2, controle de acesso, limites de uso, registro de auditoria e uma
+política de retenção para o conteúdo dos e-mails.
+
+### 3. Como foram integrados os serviços externos, se houver?
+
+Não há integração com serviços externos. O texto não é enviado para uma API,
+não há consulta a listas de domínios maliciosos e os links encontrados não são
+acessados. Bibliotecas como scikit-learn, pandas e Streamlit são dependências
+locais. Os únicos links externos são de navegação para o portfólio e para o
+repositório.
+
+### 4. Como foram tratados os erros?
+
+A interface impede a análise de texto vazio e a CLI mostra as instruções de
+uso quando nenhum e-mail é informado. Quando o modelo classifica uma mensagem
+como legítima, mas encontra sinais de alerta, a recomendação pede conferência
+manual do remetente e do link. Erros de leitura do CSV ou de treino ainda não
+recebem uma mensagem amigável própria e aparecem como erro da aplicação.
+Também não existe uma fila de revisão para casos de baixa confiança; esse é um
+limite conhecido para uma eventual versão de produção.
+
+### 5. Como foi estruturado o projeto e por quê?
+
+`detector.py` concentra carregamento dos dados, treino, avaliação, previsão e
+regras de sinais de alerta. `app.py` é apenas a interface Streamlit e
+`docs/index.html` é a demo estática. Essa separação permite usar o núcleo pela
+linha de comando, testar a lógica sem a interface e publicar uma demonstração
+sem servidor. A demo replica a camada de sinais e estima o risco por regras;
+ela não executa o modelo treinado em Python.
+
+### 6. Como foi utilizada a IA dentro desse software?
+
+A IA é um classificador supervisionado clássico. O texto é vetorizado com
+TF-IDF de palavras (1–2 gramas) e de caracteres (3–5 gramas), combinado em um
+`FeatureUnion`, e classificado por regressão logística. O sistema devolve o
+rótulo, a probabilidade de phishing e a confiança. Por cima do modelo, regras
+explícitas procuram urgência, links suspeitos, pedido de dados, prêmio,
+cobrança com ameaça e saudação genérica para explicar a decisão. Não há LLM
+nem chamada a um serviço de IA externo.
+
 ## Limitações (honestidade técnica)
 
 - A base de treino é **sintética e pequena** (110 exemplos), criada para
