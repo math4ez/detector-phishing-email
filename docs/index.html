@@ -6,64 +6,109 @@
 <title>Detector de Phishing — Demonstração ao vivo | Matheus Brasil</title>
 <meta name="description" content="Demonstração do Detector de phishing em e-mails com IA: cole um e-mail e veja se é phishing ou legítimo, com os sinais de alerta encontrados.">
 <style>
-  * { box-sizing: border-box; }
-  body { margin: 0; background: #111111; color: #e5e5e5; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 48px; }
-  a { color: #00ff9d; }
-  h1 { font-size: 28px; margin: 0 0 8px; color: #fff; }
-  h1 span { color: #00ff9d; }
-  .sub { color: #9ca3af; margin: 0 0 24px; line-height: 1.5; }
-  .card { background: #161616; border: 1px solid #2a2a2a; border-radius: 14px; padding: 20px; }
-  label { display: block; font-weight: 600; margin-bottom: 8px; color: #fff; }
-  textarea { width: 100%; min-height: 130px; background: #1f1f1f; color: #e5e5e5; border: 1px solid #333; border-radius: 10px; padding: 12px; font-size: 15px; font-family: inherit; resize: vertical; }
-  textarea:focus { outline: 2px solid #00ff9d; border-color: #00ff9d; }
-  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-  .examples button { background: #222; color: #e5e5e5; border: 1px solid #333; border-radius: 999px; padding: 8px 14px; cursor: pointer; font-size: 13px; }
-  .examples button:hover { border-color: #00ff9d; color: #00ff9d; }
-  .analyze { width: 100%; background: #00ff9d; color: #000; border: none; border-radius: 10px; padding: 13px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 4px; }
-  .analyze:hover { opacity: .9; }
-  #result { display: none; margin-top: 20px; }
-  .badge { font-size: 22px; font-weight: 800; }
-  .badge.phish { color: #ff5f57; }
-  .badge.legit { color: #00ff9d; }
-  .bar-wrap { height: 12px; background: #2a2a2a; border-radius: 999px; overflow: hidden; margin: 12px 0 6px; }
-  .bar { height: 100%; border-radius: 999px; }
-  .prob { font-size: 14px; color: #9ca3af; }
-  .signals { margin-top: 14px; line-height: 1.7; }
-  .signals li { margin-bottom: 4px; }
-  .tip { margin-top: 14px; background: #1f1f1f; border-left: 3px solid #00ff9d; padding: 12px; border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.5; }
-  .note { margin-top: 24px; font-size: 13px; color: #9ca3af; line-height: 1.6; }
-  footer { margin-top: 32px; font-size: 13px; color: #9ca3af; text-align: center; }
+  :root { color-scheme: light; --navy:#16283f; --navy-2:#223a59; --ink:#1d2733; --muted:#667386; --line:#d7dee8; --surface:#fff; --page:#edf1f5; --red:#b42318; --red-bg:#fff1f0; --green:#18794e; --green-bg:#ecf7f1; --amber:#9a6700; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font-family:Arial,Helvetica,sans-serif; }
+  a { color:#175cd3; }
+  .topbar { background:var(--navy); color:#fff; border-bottom:4px solid #c2413a; }
+  .topbar-inner { width:min(1180px,calc(100% - 40px)); margin:0 auto; padding:22px 0 20px; display:flex; justify-content:space-between; gap:28px; align-items:flex-end; }
+  .product-label { margin:0 0 6px; color:#b9c7da; font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
+  h1 { margin:0; font-size:30px; line-height:1.15; font-weight:700; letter-spacing:-.02em; }
+  .sub { max-width:720px; margin:8px 0 0; color:#d5deea; font-size:15px; line-height:1.55; }
+  .model-meta { flex:0 0 auto; display:grid; grid-template-columns:auto auto; gap:4px 14px; padding:12px 14px; border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.06); font-size:12px; }
+  .model-meta span { color:#b9c7da; } .model-meta strong { color:#fff; font-weight:700; text-align:right; }
+  .wrap { width:min(1180px,calc(100% - 40px)); margin:0 auto; padding:28px 0 44px; }
+  .workspace { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(320px,.85fr); gap:20px; align-items:start; }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:6px; box-shadow:0 1px 3px rgba(22,40,63,.08); }
+  .panel-head { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:15px 18px; border-bottom:1px solid var(--line); }
+  .panel-head h2 { margin:0; font-size:16px; }
+  .panel-head span { color:var(--muted); font-size:12px; }
+  .panel-body { padding:18px; }
+  label { display:block; margin-bottom:8px; font-size:13px; font-weight:700; }
+  textarea { width:100%; min-height:205px; resize:vertical; border:1px solid #aeb9c8; border-radius:4px; padding:14px; background:#fbfcfe; color:var(--ink); font:15px/1.6 Arial,Helvetica,sans-serif; }
+  textarea:focus { outline:3px solid rgba(23,92,211,.18); border-color:#175cd3; }
+  .examples { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0; }
+  .examples button { min-height:42px; padding:8px 10px; border:1px solid var(--line); border-radius:4px; background:#f7f9fc; color:#344054; font:inherit; font-size:13px; cursor:pointer; }
+  .examples button:hover { border-color:#98a8bd; background:#fff; }
+  .analyze { width:100%; min-height:46px; border:0; border-radius:4px; background:var(--navy-2); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+  .analyze:hover { background:#2b4a73; }
+  .empty-state { padding:22px 18px; color:var(--muted); line-height:1.6; font-size:14px; }
+  .empty-state strong { display:block; margin-bottom:6px; color:var(--ink); font-size:15px; }
+  #result { display:none; }
+  .verdict { padding:18px; border-bottom:1px solid var(--line); }
+  .badge { font-size:21px; line-height:1.3; font-weight:800; }
+  .badge.phish { color:var(--red); } .badge.legit { color:var(--green); }
+  .prob { margin-top:8px; color:var(--muted); font-size:13px; line-height:1.5; }
+  .bar-wrap { height:8px; margin-top:16px; overflow:hidden; border-radius:99px; background:#e4e9f0; }
+  .bar { height:100%; border-radius:99px; }
+  .signals { padding:18px; line-height:1.55; font-size:14px; }
+  .signals ul { margin:12px 0 0; padding:0; list-style:none; }
+  .signals li { position:relative; margin:0; padding:11px 0 11px 18px; border-top:1px solid #e7ecf2; }
+  .signals li::before { content:""; position:absolute; left:0; top:18px; width:7px; height:7px; border-radius:50%; background:#c2413a; }
+  .tip { margin:0 18px 18px; padding:13px 14px; border-left:4px solid var(--amber); background:#fff8e6; color:#4d3b00; font-size:14px; line-height:1.55; }
+  .method { display:grid; grid-template-columns:220px 1fr; gap:24px; margin-top:20px; padding:18px; background:#fff; border:1px solid var(--line); border-radius:6px; }
+  .method h2 { margin:0; font-size:15px; }
+  .note { margin:0; color:var(--muted); font-size:13px; line-height:1.65; }
+  footer { display:flex; justify-content:space-between; gap:16px; margin-top:18px; color:var(--muted); font-size:13px; }
+  @media (max-width:860px) { .topbar-inner{flex-direction:column;align-items:flex-start}.workspace{grid-template-columns:1fr}.model-meta{width:100%}.method{grid-template-columns:1fr;gap:8px} }
+  @media (max-width:560px) { .topbar-inner,.wrap{width:calc(100% - 28px)} h1{font-size:26px}.examples{grid-template-columns:1fr} textarea{min-height:210px} footer{flex-direction:column} }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Detector de phishing <span>em e-mails</span></h1>
-  <p class="sub">Cole o texto de um e-mail suspeito e a demonstração classifica como phishing ou legítimo — e mostra os sinais de alerta encontrados, para você conferir. Versão estática (HTML + JS) do projeto em Python com TF-IDF + Regressão Logística.</p>
-
-  <div class="card">
-    <label for="emailText">Texto do e-mail</label>
-    <textarea id="emailText" placeholder="Ex.: Parabéns! Você ganhou R$ 5.000 no nosso sorteio. Clique no link para resgatar..."></textarea>
-    <div class="examples">
-      <button type="button" data-ex="phishing">Exemplo: conta bloqueada</button>
-      <button type="button" data-ex="legitimo">Exemplo: ata de reunião</button>
-      <button type="button" data-ex="duvidoso">Exemplo: fatura vencida</button>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div>
+      <p class="product-label">Segurança da informação · Análise de mensagens</p>
+      <h1>Detector de phishing em e-mails</h1>
+      <p class="sub">Avalie o conteúdo de uma mensagem, identifique sinais de fraude e receba uma recomendação antes de clicar ou responder.</p>
     </div>
-    <button class="analyze" type="button" id="analyzeBtn">Analisar e-mail</button>
-
-    <div id="result">
-      <div class="badge" id="badge"></div>
-      <div class="bar-wrap"><div class="bar" id="bar"></div></div>
-      <div class="prob" id="prob"></div>
-      <div class="signals" id="signals"></div>
-      <div class="tip" id="tip"></div>
+    <div class="model-meta" aria-label="Informações do modelo">
+      <span>Modelo</span><strong>TF-IDF + Regressão Logística</strong>
+      <span>Base de treino</span><strong>110 e-mails em português</strong>
+      <span>Execução</span><strong>No navegador</strong>
     </div>
   </div>
+</header>
+<main class="wrap">
+  <div class="workspace">
+    <section class="panel" aria-labelledby="message-title">
+      <div class="panel-head"><h2 id="message-title">Mensagem recebida</h2><span>Texto integral do e-mail</span></div>
+      <div class="panel-body">
+        <label for="emailText">Conteúdo para análise</label>
+        <textarea id="emailText" placeholder="Cole aqui o texto do e-mail suspeito..."></textarea>
+        <div class="examples" aria-label="Exemplos para teste">
+          <button type="button" data-ex="phishing">Conta bloqueada</button>
+          <button type="button" data-ex="legitimo">Ata de reunião</button>
+          <button type="button" data-ex="duvidoso">Fatura vencida</button>
+        </div>
+        <button class="analyze" type="button" id="analyzeBtn">Analisar mensagem</button>
+      </div>
+    </section>
 
-  <p class="note">Como funciona: a versão em Python treina um classificador TF-IDF + Regressão Logística sobre 110 e-mails de exemplo em português (55 phishing / 55 legítimos). Esta página replica a camada de sinais de alerta do projeto — urgência, link suspeito, pedido de dados, prêmio, cobrança com ameaça e saudação genérica — e estima a probabilidade a partir desses sinais. É uma demonstração: na dúvida, não clique e confirme pelo canal oficial.</p>
-  <footer>Projeto de <a href="https://math4ez.github.io/Portfolio-PRINCIPAL/">Matheus Brasil</a> · Código-fonte no <a href="https://github.com/math4ez/detector-phishing-email">GitHub</a></footer>
-</div>
+    <aside class="panel" aria-labelledby="result-title">
+      <div class="panel-head"><h2 id="result-title">Resultado da análise</h2><span>Evidências</span></div>
+      <div class="empty-state" id="emptyState">
+        <strong>Nenhuma mensagem analisada</strong>
+        O veredito, a probabilidade estimada e os sinais encontrados aparecerão aqui.
+      </div>
+      <div id="result" aria-live="polite">
+        <div class="verdict">
+          <div class="badge" id="badge"></div>
+          <div class="bar-wrap"><div class="bar" id="bar"></div></div>
+          <div class="prob" id="prob"></div>
+        </div>
+        <div class="signals" id="signals"></div>
+        <div class="tip" id="tip"></div>
+      </div>
+    </aside>
+  </div>
 
+  <section class="method">
+    <h2>Como a análise é feita</h2>
+    <p class="note">A versão em Python treina um classificador TF-IDF + Regressão Logística sobre 110 e-mails de exemplo em português (55 phishing / 55 legítimos). Esta página replica a camada de sinais de alerta — urgência, link suspeito, pedido de dados, prêmio, cobrança com ameaça e saudação genérica — e estima a probabilidade a partir desses sinais. É uma demonstração: na dúvida, não clique e confirme pelo canal oficial.</p>
+  </section>
+  <footer><span>Projeto de <a href="https://math4ez.github.io/Portfolio-PRINCIPAL/">Matheus Brasil</a></span><a href="https://github.com/math4ez/detector-phishing-email">Código-fonte no GitHub</a></footer>
+</main>
 <script>
 const EXEMPLOS = {
   phishing: "Prezado cliente, detectamos uma atividade incomum na sua conta e precisamos que você valide seus dados agora mesmo clicando neste link encurtado bit.ly/validar-agora, senão o acesso será cancelado hoje.",
@@ -94,12 +139,13 @@ function analisar() {
   const isPhish = score >= 50;
   const r = document.getElementById("result");
   r.style.display = "block";
+  document.getElementById("emptyState").style.display = "none";
   const badge = document.getElementById("badge");
-  badge.textContent = isPhish ? "PHISHING — e-mail suspeito" : "LEGÍTIMO — sem indício de golpe";
+  badge.textContent = isPhish ? "Risco alto — provável phishing" : "Sem indícios relevantes de golpe";
   badge.className = "badge " + (isPhish ? "phish" : "legit");
   const bar = document.getElementById("bar");
   bar.style.width = score + "%";
-  bar.style.background = isPhish ? "#ff5f57" : "#00ff9d";
+  bar.style.background = isPhish ? "#b42318" : "#18794e";
   document.getElementById("prob").textContent = "Probabilidade de phishing: " + score + "%  ·  Probabilidade de legítimo: " + (100 - score) + "%";
   document.getElementById("signals").innerHTML = encontrados.length
     ? "<strong>Sinais de alerta encontrados:</strong><ul>" + encontrados.map(s => "<li><strong>" + s.nome + "</strong> — " + s.desc + "</li>").join("") + "</ul>"
