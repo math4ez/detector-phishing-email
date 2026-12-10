@@ -1,5 +1,4 @@
+# Dataset real baixado localmente (não redistribuir e-mails reais)
+dados/brutos/
+dados/emails_reais.csv
 __pycache__/
-*.pyc
-.venv/
-venv/
-.streamlit/

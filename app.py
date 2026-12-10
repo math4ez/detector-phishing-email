@@ -23,7 +23,11 @@ def carregar_modelo():
     return treinar(df)
 
 
-modelo = carregar_modelo()
+try:
+    modelo = carregar_modelo()
+except FileNotFoundError as erro:
+    st.error(str(erro))
+    st.stop()
 
 EXEMPLOS = {
     "🚨 Phishing — conta bloqueada": (
@@ -85,14 +89,18 @@ if st.button("Analisar e-mail", type="primary"):
 with st.expander("Como funciona"):
     st.write(
         "Um classificador treinado com TF-IDF + Regressão Logística (scikit-learn) "
-        "sobre 110 e-mails de exemplo em português (55 phishing e 55 legítimos). "
+        "sobre 3.043 e-mails reais públicos (1.545 phishing e 1.498 legítimos, "
+        "majoritariamente em inglês — dataset Nazario_5, Zenodo, CC BY 4.0). "
+        "Acurácia de 0,9918 no teste (609 e-mails), com a ressalva de que as "
+        "classes vêm de corpora diferentes e antigos (ver README). "
         "Além do modelo, regras explícitas procuram sinais clássicos de golpe — "
         "urgência, link encurtado, pedido de senha ou dados, prêmio e saudação "
         "genérica — para explicar por que o e-mail é suspeito."
     )
 
 st.caption(
-    "Base de exemplos sintética, em português, criada para demonstração. "
+    "Treinado com e-mails reais públicos (majoritariamente em inglês); "
+    "os sinais de alerta são regras em português. "
     "Este detector é uma ferramenta de apoio: na dúvida, não clique e confirme "
     "pelo canal oficial."
 )

@@ -107,7 +107,7 @@
     </div>
     <div class="model-meta" aria-label="Informações do modelo">
       <span>Modelo</span><strong>TF-IDF + Regressão Logística</strong>
-      <span>Base de treino</span><strong>110 e-mails em português</strong>
+      <span>Base de treino</span><strong>3.043 e-mails reais públicos</strong>
       <span>Execução</span><strong>No navegador</strong>
     </div>
   </div>
@@ -148,7 +148,7 @@
 
   <section class="method">
     <h2>Como a análise é feita</h2>
-    <p class="note">A versão em Python treina um classificador TF-IDF + Regressão Logística sobre 110 e-mails de exemplo em português (55 phishing / 55 legítimos). Esta página replica a camada de sinais de alerta — urgência, link suspeito, pedido de dados, prêmio, cobrança com ameaça e saudação genérica — e estima a probabilidade a partir desses sinais. É uma demonstração: na dúvida, não clique e confirme pelo canal oficial.</p>
+    <p class="note">A versão em Python treina um classificador TF-IDF + Regressão Logística sobre 3.043 e-mails reais públicos (1.545 phishing / 1.498 legítimos, majoritariamente em inglês; dataset Nazario_5 no Zenodo, CC BY 4.0), com acurácia de 0,9918 no conjunto de teste de 609 e-mails. Esta página replica a camada de sinais de alerta — urgência, link suspeito, pedido de dados, prêmio, cobrança com ameaça e saudação genérica — e estima a probabilidade a partir desses sinais. É uma demonstração: na dúvida, não clique e confirme pelo canal oficial.</p>
   </section>
   <footer><span>Projeto de <a href="https://math4ez.github.io/Portfolio-PRINCIPAL/">Matheus Brasil</a></span><a href="https://github.com/math4ez/detector-phishing-email">Código-fonte no GitHub</a></footer>
 </main>

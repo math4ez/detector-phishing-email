@@ -1,0 +1,33 @@
+{
+  "dataset": "Nazario_5.csv — Phishing Email Curated Datasets (Zenodo, CC BY 4.0, DOI 10.5281/zenodo.8339691)",
+  "preparacao": "assunto+corpo, sem cabeçalhos, anonimizado, duplicatas exatas removidas",
+  "split": "treino/teste 80/20 estratificado, random_state=42",
+  "amostras": 3043,
+  "n_treino": 2434,
+  "n_teste": 609,
+  "treino_por_classe": {
+    "phishing": 1236,
+    "legitimo": 1198
+  },
+  "teste_por_classe": {
+    "phishing": 309,
+    "legitimo": 300
+  },
+  "acuracia": 0.9918,
+  "precisao_phishing": 0.9903,
+  "recall_phishing": 0.9935,
+  "f1_phishing": 0.9919,
+  "precisao_legitimo": 0.9933,
+  "recall_legitimo": 0.99,
+  "f1_legitimo": 0.9917,
+  "matriz_confusao": [
+    [
+      297,
+      3
+    ],
+    [
+      2,
+      307
+    ]
+  ]
+}

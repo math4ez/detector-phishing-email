@@ -8,8 +8,9 @@ conferida por uma pessoa, não aceita às cegas.
 Como funciona
 ------------
 Um classificador treinado com TF-IDF + Regressão Logística (scikit-learn)
-sobre uma base de 110 e-mails de exemplo em português (55 phishing e
-55 legítimos). Por cima do modelo, uma camada de regras explícitas procura
+sobre 3.043 e-mails reais públicos (1.545 phishing e 1.498 legítimos,
+majoritariamente em inglês; ver dados/preparar_dados.py e o README).
+Por cima do modelo, uma camada de regras explícitas em português procura
 sinais clássicos de golpe: urgência, link encurtado ou suspeito, pedido de
 senha ou dados, prêmio e saudação genérica. Os sinais não mudam a decisão
 do modelo — eles explicam por que o e-mail é suspeito.
@@ -18,8 +19,8 @@ Uso (linha de comando)
 -----------------------
     python detector.py "Sua conta será bloqueada em 24 horas. Clique aqui..."
 
-    python detector.py --avaliar   # acurácia em validação cruzada (5 folds)
-                                   # e relatório numa divisão treino/teste
+    python dados/preparar_dados.py  # baixa e prepara o dataset público
+    python detector.py --avaliar   # métricas numa divisão treino/teste 80/20
 """
 
 import re
@@ -29,12 +30,14 @@ from pathlib import Path
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import classification_report
-from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
+from sklearn.metrics import (accuracy_score, classification_report,
+                             confusion_matrix, f1_score, precision_score,
+                             recall_score)
+from sklearn.model_selection import train_test_split
 from sklearn.pipeline import FeatureUnion, Pipeline
 
 BASE_DIR = Path(__file__).resolve().parent
-DADOS = BASE_DIR / "dados" / "emails_exemplo.csv"
+DADOS = BASE_DIR / "dados" / "emails_reais.csv"
 
 # Sinais de alerta: (nome do sinal, explicação, padrões a procurar).
 # Regras explícitas e auditáveis — na segurança, é importante saber *por que*
@@ -100,6 +103,12 @@ def detectar_sinais(texto: str) -> list:
 
 
 def carregar_dados(caminho=DADOS) -> pd.DataFrame:
+    if not Path(caminho).exists():
+        raise FileNotFoundError(
+            f"Dataset não encontrado em {caminho}. "
+            "Rode primeiro: python dados/preparar_dados.py "
+            "(baixa o dataset público do Zenodo e prepara o CSV local)."
+        )
     return pd.read_csv(caminho)
 
 
@@ -107,11 +116,13 @@ def pipeline():
     """TF-IDF de palavras (1-2 grams) + caracteres (3-5 grams) + Regressão Logística."""
     return Pipeline([
         ("features", FeatureUnion([
-            ("palavras", TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)),
+            ("palavras", TfidfVectorizer(
+                ngram_range=(1, 2), sublinear_tf=True, min_df=2, max_features=30000)),
             ("caracteres", TfidfVectorizer(
-                analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)),
+                analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True,
+                min_df=2, max_features=30000)),
         ])),
-        ("clf", LogisticRegression(max_iter=1000)),
+        ("clf", LogisticRegression(max_iter=1000, class_weight="balanced")),
     ])
 
 
@@ -155,24 +166,31 @@ def prever(texto: str, modelo) -> dict:
 
 
 def avaliar(df: pd.DataFrame) -> dict:
-    """Acurácia média em validação cruzada (5 folds) + relatório numa
-    divisão treino/teste (80/20, estratificada)."""
-    acuracia_cv = cross_val_score(pipeline(), df["texto"], df["rotulo"], cv=5).mean()
-
+    """Métricas numa divisão treino/teste 80/20 estratificada, com seed
+    fixa (42) para reprodutibilidade. As duplicatas exatas já foram
+    removidas na preparação, antes da divisão."""
     treino, teste = train_test_split(
         df, test_size=0.2, random_state=42, stratify=df["rotulo"]
     )
     modelo = pipeline().fit(treino["texto"], treino["rotulo"])
     pred = modelo.predict(teste["texto"])
-    relatorio = classification_report(
-        teste["rotulo"], pred, output_dict=True, zero_division=0
-    )
-
+    rotulos = ["legitimo", "phishing"]
     return {
-        "acuracia_cv": round(float(acuracia_cv), 2),
-        "relatorio": relatorio,
         "amostras": len(df),
+        "n_treino": len(treino),
         "n_teste": len(teste),
+        "treino_por_classe": treino["rotulo"].value_counts().to_dict(),
+        "teste_por_classe": teste["rotulo"].value_counts().to_dict(),
+        "acuracia": float(accuracy_score(teste["rotulo"], pred)),
+        "precisao_phishing": float(precision_score(teste["rotulo"], pred, pos_label="phishing", zero_division=0)),
+        "recall_phishing": float(recall_score(teste["rotulo"], pred, pos_label="phishing", zero_division=0)),
+        "f1_phishing": float(f1_score(teste["rotulo"], pred, pos_label="phishing", zero_division=0)),
+        "precisao_legitimo": float(precision_score(teste["rotulo"], pred, pos_label="legitimo", zero_division=0)),
+        "recall_legitimo": float(recall_score(teste["rotulo"], pred, pos_label="legitimo", zero_division=0)),
+        "f1_legitimo": float(f1_score(teste["rotulo"], pred, pos_label="legitimo", zero_division=0)),
+        # Linhas = classe real, colunas = classe prevista, ordem: legitimo, phishing
+        "matriz_confusao": confusion_matrix(teste["rotulo"], pred, labels=rotulos).tolist(),
+        "relatorio": classification_report(teste["rotulo"], pred, output_dict=True, zero_division=0),
     }
 
 
@@ -182,19 +200,22 @@ def main():
         print("     python detector.py --avaliar")
         sys.exit(1)
 
-    df = carregar_dados()
+    try:
+        df = carregar_dados()
+    except FileNotFoundError as erro:
+        print(erro)
+        sys.exit(1)
 
     if sys.argv[1] == "--avaliar":
-        resultado = avaliar(df)
-        print(f"Acurácia média 5-fold: {resultado['acuracia_cv']}")
-        print(f"Amostras na base: {resultado['amostras']} (teste: {resultado['n_teste']})")
-        print()
-        # Relatório legível: re-treina na divisão e imprime o texto.
-        treino, teste = train_test_split(
-            df, test_size=0.2, random_state=42, stratify=df["rotulo"]
-        )
-        modelo = pipeline().fit(treino["texto"], treino["rotulo"])
-        print(classification_report(teste["rotulo"], modelo.predict(teste["texto"]), zero_division=0))
+        r = avaliar(df)
+        print(f"Amostras: {r['amostras']} (treino: {r['n_treino']} {r['treino_por_classe']} | "
+              f"teste: {r['n_teste']} {r['teste_por_classe']})")
+        print(f"Acurácia (teste): {r['acuracia']:.4f}")
+        print(f"Phishing  — precisão {r['precisao_phishing']:.4f} | recall {r['recall_phishing']:.4f} | F1 {r['f1_phishing']:.4f}")
+        print(f"Legítimo  — precisão {r['precisao_legitimo']:.4f} | recall {r['recall_legitimo']:.4f} | F1 {r['f1_legitimo']:.4f}")
+        print("Matriz de confusão (linhas=real, colunas=previsto; ordem: legitimo, phishing):")
+        for linha in r["matriz_confusao"]:
+            print(f"  {linha}")
         return
 
     texto = " ".join(sys.argv[1:])

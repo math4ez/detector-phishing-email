@@ -18,16 +18,11 @@ ganhou um prêmio") e nem sempre sabem distinguir do e-mail legítimo.
 
 ## Demonstração
 
-![Demo — exemplo de phishing analisado](docs/screenshots/demo-phishing.png)
-
-![Demo — exemplo legítimo analisado](docs/screenshots/demo-legitimo.png)
-
-A demo acima é a versão estática (HTML + JS) do detector, hospedada no
-GitHub Pages do portfólio. Ela replica a camada de sinais de alerta do
-projeto em Python. A interface completa, com o modelo treinado, é a do
-Streamlit (veja abaixo).
-
-![Interface Streamlit](docs/screenshots/streamlit.png)
+A [demo ao vivo](https://math4ez.github.io/Portfolio-PRINCIPAL/detector-phishing/)
+é a versão estática (HTML + JS) do detector, hospedada no GitHub Pages
+do portfólio. Ela replica a camada de sinais de alerta do projeto em
+Python. A interface completa, com o modelo treinado, é a do Streamlit
+(veja abaixo).
 
 ## O que ele faz
 
@@ -38,7 +33,7 @@ Dado um e-mail como:
 
 A saída é:
 
-- **Resultado:** PHISHING (probabilidade de phishing 74%)
+- **Resultado:** PHISHING (probabilidade de phishing 77%)
 - **Sinais de alerta:** urgência/pressão, link suspeito ou encurtado, saudação genérica
 - **Recomendação:** não clicar em links nem informar dados; acessar o site oficial digitando o endereço no navegador
 
@@ -52,11 +47,9 @@ A saída é **LEGÍTIMO**, sem sinais de alerta.
 ## Como funciona
 
 Um classificador treinado com **TF-IDF + Regressão Logística**
-(scikit-learn) sobre uma base de 110 e-mails de exemplo em português
-(55 phishing e 55 legítimos, em 12 categorias — conta bloqueada, prêmio,
-boleto falso, atualização cadastral, senha expirada, entrega falsa, e do
-lado legítimo: comunicado do trabalho, fatura, newsletter, RH, treinamento
-e reunião).
+(scikit-learn) sobre **3.043 e-mails reais públicos** — 1.545 phishing
+e 1.498 legítimos, majoritariamente em inglês (dataset `Nazario_5`,
+ver seção Dataset).
 
 Por cima do modelo, uma camada de **regras explícitas** procura sinais
 clássicos de golpe. Os sinais não mudam a decisão do modelo: eles
@@ -76,34 +69,67 @@ importante quanto o "sim/não".
 
 ## Dataset
 
-`dados/emails_exemplo.csv` — 110 e-mails sintéticos em português,
-criados para demonstração:
+**Fonte:** arquivo `Nazario_5.csv` de *Phishing Email Curated Datasets*
+(Champa, Rabbi & Zibran), publicado no Zenodo sob **CC BY 4.0** —
+DOI [10.5281/zenodo.8339691](https://doi.org/10.5281/zenodo.8339691).
+O arquivo reúne 1.565 e-mails reais de phishing do corpus Nazario
+(Jose Nazario, também CC BY 4.0) e 1.500 e-mails legítimos de corpora
+públicos curados pelos autores.
 
-- **55 phishing** em 6 categorias: conta bloqueada, prêmio/sorteio, boleto falso, atualização cadastral, senha expirada, entrega falsa
-- **55 legítimos** em 6 categorias: comunicado do trabalho, fatura, newsletter, RH, treinamento, reunião
+**Preparação** (`dados/preparar_dados.py`, reproduzível): baixa o CSV
+da fonte oficial no Zenodo, verifica o MD5 publicado, usa só
+**assunto + corpo** (remetente, destinatário e data são descartados),
+anonimiza URLs, endereços de e-mail, números longos e os nomes das
+organizações de origem, remove textos com menos de 20 caracteres,
+artefatos de pasta de correio e duplicatas exatas. Resultado:
+**3.043 e-mails (1.545 phishing / 1.498 legítimos)**.
 
-Nenhum e-mail real foi usado: não há dados pessoais nem conteúdo de
-terceiros na base.
+Os e-mails reais **não são versionados neste repositório** (o CSV
+preparado fica local, ignorado pelo Git): mesmo com licença permissiva,
+corpos de e-mail antigos podem conter nomes e dados de terceiros.
+Quem quiser reproduzir roda o script de preparação.
 
 ## Resultados
 
-| Métrica | Valor |
-| --- | --- |
-| Acurácia (validação cruzada, 5 folds) | 1,00 |
-| Acurácia (divisão treino/teste 80/20) | 1,00 |
-| Precision / recall (phishing e legítimo) | 1,00 / 1,00 |
-| Amostras | 110 (55 phishing / 55 legítimos) |
+Divisão treino/teste 80/20 estratificada, seed fixa (`random_state=42`),
+duplicatas exatas removidas **antes** da divisão. Treino: 2.434
+e-mails (1.236 phishing / 1.198 legítimos). Teste: 609 e-mails
+(309 phishing / 300 legítimos).
 
-> **Leitura honesta do 1,00:** a base é sintética e segue padrões bem
-> marcados, por isso o modelo acerta tudo nela. Em e-mails novos, escritos
-> com outras palavras, a confiança cai para algo como 63–74% — o que é
-> realista e mostra que o modelo generaliza, mas não é infalível. Com
-> e-mails reais, a acurácia seria menor e a base precisaria ser maior.
-> Este projeto **não promete 100% no mundo real**.
+| Métrica (teste) | Valor |
+| --- | --- |
+| Acurácia | 0,9918 |
+| Precisão (phishing) | 0,9903 |
+| Recall (phishing) | 0,9935 |
+| F1 (phishing) | 0,9919 |
+| Precisão (legítimo) | 0,9933 |
+| Recall (legítimo) | 0,9900 |
+| F1 (legítimo) | 0,9917 |
+
+Matriz de confusão (linhas = classe real, colunas = classe prevista):
+
+|  | Previsto legítimo | Previsto phishing |
+| --- | --- | --- |
+| **Real legítimo** | 297 | 3 |
+| **Real phishing** | 2 | 307 |
+
+> **Leitura honesta do 0,9918:** é alto demais para ser lido como
+> desempenho no mundo real. As duas classes vêm de corpora diferentes
+> e de épocas diferentes (phishing coletado numa caixa pessoal;
+> legítimos de corpora corporativos/acadêmicos antigos), então parte
+> do que o modelo aprende é o *estilo da fonte*, não só o golpe —
+> mesmo removendo cabeçalhos e identificadores. Além disso, os
+> e-mails de treino são majoritariamente em inglês e antigos: em
+> português, exemplos simples de phishing são classificados
+> corretamente, mas um e-mail legítimo curto em português ficou com
+> 44% de probabilidade de phishing. Este projeto **não promete
+> 99% em e-mails novos**; a métrica vale para este dataset, nesta
+> divisão. Registro em `dados/metricas.json`.
 
 Reproduza a avaliação com:
 
 ```bash
+python dados/preparar_dados.py   # baixa e prepara o dataset
 python detector.py --avaliar
 ```
 
@@ -113,6 +139,7 @@ python detector.py --avaliar
 git clone https://github.com/math4ez/detector-phishing-email.git
 cd detector-phishing-email
 pip install -r requirements.txt
+python dados/preparar_dados.py   # baixa o dataset público e prepara o CSV local
 ```
 
 **Linha de comando:**
@@ -142,10 +169,12 @@ prontos: um phishing, um legítimo e um duvidoso (fatura com link para pagar).
 ```
 ├── detector.py                    # treino, avaliação, previsão e sinais de alerta
 ├── app.py                         # interface web com Streamlit
-├── dados/emails_exemplo.csv       # base sintética de 110 e-mails (PT-BR)
+├── dados/
+│   ├── preparar_dados.py          # baixa (Zenodo) e prepara o dataset real
+│   ├── metricas.json              # métricas registradas da avaliação
+│   └── emails_reais.csv           # gerado localmente, fora do Git
 ├── docs/
-│   ├── index.html                 # demo estática (HTML + JS, sem servidor)
-│   └── screenshots/               # prints da demo e do Streamlit
+│   └── index.html                 # demo estática (HTML + JS, sem servidor)
 ├── requirements.txt
 ├── LICENSE
 └── README.md
@@ -155,15 +184,15 @@ prontos: um phishing, um legítimo e um duvidoso (fatura com link para pagar).
 
 ### 1. Como foi moldado o banco de dados?
 
-Não há banco de dados relacional. A base de treino é o arquivo
-`dados/emails_exemplo.csv`, com as colunas `texto`, `rotulo` e `categoria`.
-São 110 e-mails sintéticos em português, divididos igualmente entre
-`phishing` e `legitimo`, com categorias como conta bloqueada, boleto falso,
-prêmio/sorteio, comunicado de trabalho e reunião. O modelo é treinado em
-memória a partir desse CSV; análises, usuários e resultados não são
-persistidos. Essa escolha mantém o projeto simples e reproduzível, mas uma
-versão operacional precisaria de uma base versionada e de registros auditáveis
-das decisões.
+Não há banco de dados relacional. A base de treino é um CSV local
+(`dados/emails_reais.csv`, gerado por `dados/preparar_dados.py` e fora
+do Git), com as colunas `texto`, `rotulo` (`phishing`/`legitimo`) e
+`fonte`. São 3.043 e-mails reais públicos do dataset `Nazario_5`
+(Zenodo, CC BY 4.0), só com assunto + corpo anonimizado — sem
+remetente, destinatário ou data. O modelo é treinado em memória a
+partir desse CSV; análises, usuários e resultados não são persistidos.
+Uma versão operacional precisaria de uma base versionada e de
+registros auditáveis das decisões.
 
 ### 2. Como foi resolvida a parte de autenticação?
 
@@ -176,26 +205,33 @@ política de retenção para o conteúdo dos e-mails.
 
 ### 3. Como foram integrados os serviços externos, se houver?
 
-Não há integração com serviços externos. O texto não é enviado para uma API,
-não há consulta a listas de domínios maliciosos e os links encontrados não são
-acessados. Bibliotecas como scikit-learn, pandas e Streamlit são dependências
-locais. Os únicos links externos são de navegação para o portfólio e para o
-repositório.
+A única integração externa é o download do dataset: o script
+`dados/preparar_dados.py` baixa o `Nazario_5.csv` da API pública do
+Zenodo e confere o MD5 publicado antes de usar. Na análise em si não
+há serviço externo: o texto não é enviado para uma API, não há
+consulta a listas de domínios maliciosos e os links encontrados não
+são acessados. Bibliotecas como scikit-learn, pandas e Streamlit são
+dependências locais.
 
 ### 4. Como foram tratados os erros?
 
 A interface impede a análise de texto vazio e a CLI mostra as instruções de
-uso quando nenhum e-mail é informado. Quando o modelo classifica uma mensagem
-como legítima, mas encontra sinais de alerta, a recomendação pede conferência
-manual do remetente e do link. Erros de leitura do CSV ou de treino ainda não
-recebem uma mensagem amigável própria e aparecem como erro da aplicação.
-Também não existe uma fila de revisão para casos de baixa confiança; esse é um
-limite conhecido para uma eventual versão de produção.
+uso quando nenhum e-mail é informado. Se o dataset ainda não foi
+preparado, CLI e Streamlit mostram a instrução de rodar
+`python dados/preparar_dados.py` em vez de um traceback. No download,
+um MD5 divergente descarta o arquivo e interrompe a preparação.
+Quando o modelo classifica uma mensagem como legítima, mas encontra
+sinais de alerta, a recomendação pede conferência manual do remetente
+e do link. Não existe uma fila de revisão para casos de baixa
+confiança; esse é um limite conhecido para uma eventual versão de
+produção.
 
 ### 5. Como foi estruturado o projeto e por quê?
 
 `detector.py` concentra carregamento dos dados, treino, avaliação, previsão e
-regras de sinais de alerta. `app.py` é apenas a interface Streamlit e
+regras de sinais de alerta. `dados/preparar_dados.py` isola o download
+e a anonimização do dataset, para o núcleo não depender da rede.
+`app.py` é apenas a interface Streamlit e
 `docs/index.html` é a demo estática. Essa separação permite usar o núcleo pela
 linha de comando, testar a lógica sem a interface e publicar uma demonstração
 sem servidor. A demo replica a camada de sinais e estima o risco por regras;
@@ -203,9 +239,11 @@ ela não executa o modelo treinado em Python.
 
 ### 6. Como foi utilizada a IA dentro desse software?
 
-A IA é um classificador supervisionado clássico. O texto é vetorizado com
+A IA é um classificador supervisionado clássico, treinado em 3.043
+e-mails reais públicos (majoritariamente em inglês). O texto é vetorizado com
 TF-IDF de palavras (1–2 gramas) e de caracteres (3–5 gramas), combinado em um
-`FeatureUnion`, e classificado por regressão logística. O sistema devolve o
+`FeatureUnion`, e classificado por regressão logística com
+`class_weight="balanced"`. O sistema devolve o
 rótulo, a probabilidade de phishing e a confiança. Por cima do modelo, regras
 explícitas procuram urgência, links suspeitos, pedido de dados, prêmio,
 cobrança com ameaça e saudação genérica para explicar a decisão. Não há LLM
@@ -213,9 +251,17 @@ nem chamada a um serviço de IA externo.
 
 ## Limitações (honestidade técnica)
 
-- A base de treino é **sintética e pequena** (110 exemplos), criada para
-  demonstração. Golpes reais variam muito mais — com e-mails reais, a
-  acurácia cai e a base precisa crescer.
+- As classes vêm de **corpora e épocas diferentes** (phishing de uma
+  caixa pessoal; legítimos de corpora antigos), então a acurácia de
+  0,9918 no teste superestima o desempenho em e-mails novos — parte do
+  sinal é o estilo da fonte, mesmo sem cabeçalhos.
+- Os e-mails de treino são **majoritariamente em inglês e antigos**;
+  golpes atuais em português podem escapar, e e-mails legítimos
+  curtos em português já ficaram perto da fronteira (44% de
+  probabilidade de phishing num exemplo simples). As regras de sinais
+  em português ajudam a explicar, mas não corrigem o modelo.
+- Quase-duplicatas (mesma campanha com pequenas variações) podem
+  existir entre treino e teste; só duplicatas exatas foram removidas.
 - O modelo é clássico (TF-IDF + regressão logística), não um LLM: é rápido,
   roda localmente e não precisa de chave de API.
 - Os sinais de alerta são regras fixas: úteis para explicar a decisão, mas
@@ -225,7 +271,7 @@ nem chamada a um serviço de IA externo.
 
 ## Próximos passos
 
-- [ ] Treinar com uma base pública real de phishing (ex.: PhishTank, Enron)
+- [ ] Validar num segundo dataset independente e mais recente, idealmente em português
 - [ ] Analisar também o remetente e os cabeçalhos do e-mail, não só o texto
 - [ ] Expor como API (FastAPI) para integrar ao antispam ou ao sistema de chamados
 - [ ] Adicionar detecção de URLs maliciosas com verificação de domínio
