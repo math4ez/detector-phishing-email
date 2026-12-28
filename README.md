@@ -164,6 +164,14 @@ prontos: um phishing, um legítimo e um duvidoso (fatura com link para pagar).
 # abra docs/index.html no navegador — é a mesma demo que está no ar
 ```
 
+## Testes
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Os testes unitários validam os 6 grupos de sinais de alerta, o pipeline TF-IDF + Regressão Logística em um conjunto sintético (sem depender do download prévio do Zenodo), a estrutura de saída de `prever()` / `avaliar()` e o erro amigável quando o CSV ainda não foi gerado.
+
 ## Estrutura
 
 ```
@@ -175,6 +183,8 @@ prontos: um phishing, um legítimo e um duvidoso (fatura com link para pagar).
 │   └── emails_reais.csv           # gerado localmente, fora do Git
 ├── docs/
 │   └── index.html                 # demo estática (HTML + JS, sem servidor)
+├── tests/
+│   └── test_detector.py           # testes unitários de sinais, pipeline e erros
 ├── requirements.txt
 ├── LICENSE
 └── README.md
