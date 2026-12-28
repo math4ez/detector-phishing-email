@@ -295,7 +295,7 @@ Python · scikit-learn · pandas · Streamlit · HTML + JavaScript (demo)
 **Matheus Brasil** — Analista de Suporte N2 · Governança de TI · Foco em IA
 
 - Portfólio: [math4ez.github.io/Portfolio-PRINCIPAL](https://math4ez.github.io/Portfolio-PRINCIPAL/)
-- LinkedIn: [linkedin.com/in/matheus-brasil-8a0528203](https://www.linkedin.com/in/matheus-brasil-8a0528203)
+- LinkedIn: [linkedin.com/in/matheus-brasil-ti](https://www.linkedin.com/in/matheus-brasil-ti)
 - GitHub: [github.com/math4ez](https://github.com/math4ez)
 
 ## Licença
